@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+
+{% block title %}Friends{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+    <h1 style="text-align: center;">МОИ ДРУЗЬЯ</h1>
+    <div class="friends-list">
+        {% for friend in friends %}
+            <a id='friend-link' href="{% url 'person_profile' person=friend.username %}">
+            <div class="friend-card">
+                {% if friend.profile_pic %}
+                    <img class="user-photo" src="{{ friend.profile_pic.url }}" alt='Фото профиля.'/>
+                {% else %}
+                    <h3>Нет фото</h3>
+                {% endif %}
+                <h2>{{ friend.username }}</h2>
+                <h3>{{ friend.first_name }}</h3>
+                <h3>{{ friend.last_name }}</h3>
+                <h3>{{ friend.email }}</h3>
+                <h3>{{ friend.last_login }}</h3>
+                <h3>{{ friend.phone_number }}</h3>
+
+                <a href="{% url 'chat_room' room_name=request.user.username|add:'-'|add:friend.username %}?member_id={{ friend.id }}">Написать</a>
+
+                <form method="post" action="{% url 'delete_friend' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="friend_delete_id" value="{{ friend.id }}">
+                    <button type="submit" id="del_button" class="add-friend-btn">Удалить</button>
+                </form>
+            </div></a>
+        {% endfor %}
+    </div>
+    <h1 style="text-align: center;">ЗАПРОСЫ В ДРУЗЬЯ</h1>
+    <div class="requests-from-other">
+        {% for req in requests_from_other %}
+            <a id='req-link' href="{% url 'person_profile' person=req.username %}">
+            <div class="req">
+                {% if req.user_form.profile_pic %}
+                    <img class="user-photo" src="{{ req.user_form.profile_pic.url }}" alt='Фото профиля.'/>
+                {% else %}
+                    <h3>Нет фото</h3>
+                {% endif %}
+                <h2>{{ req.user_from.username }}</h2>
+                <h3>{{ req.user_from.first_name }}</h3>
+                <h3>{{ req.user_from.last_name }}</h3>
+                <h3>{{ req.user_from.email }}</h3>
+                <h3>{{ req.user_from.last_login }}</h3>
+                <h3>{{ req.user_from.phone_number }}</h3>
+                {% if req.status == 'P' %}
+                    <form method="post" action="{% url 'accept_friendship' %}">
+                        {% csrf_token %}
+                        <input type="hidden" name="friend_request_id" value="{{ req.user_from.id }}">
+                        <button type="submit" class="add-friend-btn">Подтвердить</button>
+                    </form>
+                {% endif %}
+            </div></a>
+        {% endfor %}
+    </div>
+    <h1 style="text-align: center;">РЕКОМЕНДАЦИИ</h1>
+    <div class="recommendation-friends-list">
+        {% for user in users %}
+            <a id='user-link' href="{% url 'person_profile' person=user.username %}">
+            <div class="req-friend">
+                {% if user.profile_pic %}
+                    <img class="user-photo" src="{{ user.profile_pic.url }}" alt='Фото профиля.'/>
+                {% else %}
+                    <h3>Нет фото</h3>
+                {% endif %}
+                <h2>{{ user.username }}</h2>
+                <h3>{{ user.first_name }}</h3>
+                <h3>{{ user.last_name }}</h3>
+                <h3>{{ user.email }}</h3>
+                <h3>{{ user.last_login }}</h3>
+                <h3>{{ user.phone_number }}</h3>
+                <form method="post" action="{% url 'add_friend' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="friend_id" value="{{ user.id }}">
+                    <button type="submit" class="add-friend-btn">
+                        {% if user.id in existing_requests %}Запрос отправлен{% else %}Добавить в друзья{% endif %}
+                    </button>
+                </form>
+            </div></a>
+        {% endfor %}
+    </div>
+{% endblock %}

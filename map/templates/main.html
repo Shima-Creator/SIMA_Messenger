@@ -1,0 +1,207 @@
+{% extends "base.html" %}
+
+{% block title %}Chupapi{% endblock %}
+{% block header %}
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+{% endblock %}
+{% block content %}
+    <div id="add-new-post-window"  hidden>
+<!--        <button class="close-btn">&times;</button>-->
+        <h2>Новая публикация</h2>
+        <form method="post" action="{% url 'create-post' %}" enctype="multipart/form-data">
+            {% csrf_token %}
+
+            {{ form.title }}
+            {{ form.content }}
+
+            <div class="form-group">
+                <label for="id_images">Фотографии:</label>
+                <input type="file" name="images" id="id_images" multiple
+                       accept="image/*" class="form-control">
+            </div>
+
+            <button type="submit">Опубликовать</button>
+        </form>
+<!-- -->
+    </div>
+    <div class="news-feed">
+        <button id="add-post" title="Добавить пост">
+            <i class="fa-solid fa-plus"></i>
+        </button>
+        {% for new in news %}
+            <div class="post-card">
+                <div class="post-header">
+                    <a href="{% url 'person_profile' person=new.sender.username %}" class="post-author">
+                        <div class="author-avatar">
+                            <!-- Здесь можно добавить аватарку -->
+                            <span>{{ new.sender.username|first|upper }}</span>
+                        </div>
+                        <span class="author-name">{{ new.sender.username }}</span>
+                    </a>
+                    <span class="post-date">{{ new.created_at|date:"d M Y H:i" }}</span>
+                </div>
+
+                <div class="post-content">
+                    <h3 class="post-title">{{ new.title }}</h3>
+                    {% if new.images.all %}
+                        {% for image in new.images.all %}
+                            <a href="{{ image.image.url }}"
+                           data-lightbox="news-{{ new.id }}"
+                           data-title="Фото {{ forloop.counter }} к новости '{{ new.title }}'">
+                            <img src="{{ image.image.url }}" class="gallery-thumb" alt="...">
+                            </a>
+                        {% endfor %}
+                    {% endif %}
+                    <p class="post-text">{{ new.content }}</p>
+                </div>
+                <div class="post-actions">
+                    <button class="like-btn" data-url="{% url 'add_like' news_id=new.id %}">
+                        <i class="fa-sharp fa-solid fa-heart"></i> <span class="likes-count">{{ new.likes_count }}</span>
+                    </button>
+                    <button class="dislike-btn" data-url="{% url 'add_dislike' news_id=new.id %}">
+                        <i class="fa-solid fa-thumbs-down"></i> <span class="dislikes-count">{{ new.dislikes_count }}</span>
+                    </button>
+                    <button class="comment-btn">
+                        <i class="fa-solid fa-comments"></i> Комментировать
+                    </button>
+                    {% if request.user.id == new.sender.id %}
+
+<!--                        <form class="edit-btn-form">-->
+<!--                            {% csrf_token %}-->
+<!--                            <button class="edit-btn">-->
+<!--                                <i class="fa-solid fa-pencil"></i>-->
+<!--                            </button>-->
+<!--                        </form>-->
+
+                        <form class="trash-btn-form" action="{% url 'delete-post' news_id=new.id %}">
+                            {% csrf_token %}
+                            <button class="trash-btn" style="color: #dc1111;">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </form>
+
+
+                    {% endif %}
+                </div>
+                <div class="comments" hidden>
+    {% for comment in new.comments_set.all %}
+        <div class="comment">
+            <strong>{{ comment.sender.username }}</strong>: {{ comment.comment }}
+            <small>({{ comment.created_at|date:"d M Y H:i" }})</small>
+        </div>
+    {% endfor %}
+                <form method="post" action="{% url 'add_comment' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="news_id" value="{{ new.id }}">
+                    <div class="comment-form">
+                        <div class="comment-input-container">
+                            {{ form.comment }}
+                            <button class="send-comm-btn" type="submit">
+                                <i class="fa-solid fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            </div>
+<!--            <div class="edit-post-form" hidden>-->
+<!--                <h2>asdf</h2>-->
+<!--            </div>-->
+        {% empty %}
+            <div class="empty-feed">
+                <p>Пока нет постов. Будьте первым!</p>
+            </div>
+        {% endfor %}
+    </div>
+    <script>
+        let commentButtons = document.querySelectorAll('.comment-btn');
+
+        // document.querySelector('.edit-btn').addEventListener('click', function (e) {
+        //     e.stopPropagation();
+        //     const editPostForm = document.querySelector('.edit-post-form');
+        //     editPostForm.hidden = !editPostForm.hidden;
+        // })
+
+        commentButtons.forEach(function (button) {
+            button.addEventListener('click', function () {
+
+                const postCard = this.closest('.post-card');
+                const commentsBlock = postCard.querySelector('.comments');
+
+                commentsBlock.hidden = !commentsBlock.hidden;
+            })
+        })
+
+        document.querySelectorAll('.comment-form textarea').forEach(function(input) {
+        input.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                e.preventDefault(); // Предотвращаем перенос строки
+                const form = this.closest('form');
+                if (form) {
+                    form.submit(); // Отправляем форму
+                }
+            }
+        });
+    });
+    document.addEventListener('DOMContentLoaded', function() {
+        // Функция для отправки AJAX-запроса
+        function sendReaction(button, url) {
+            fetch(url, {
+                method: 'POST',
+                headers: {
+                    'X-CSRFToken': document.querySelector('[name=csrfmiddlewaretoken]').value,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin'
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.status === 'success') {
+                    // Находим элементы счетчиков в пределах текущего поста
+                    const postCard = button.closest('.post-card');
+                    const likesCount = postCard.querySelector('.likes-count');
+                    const dislikesCount = postCard.querySelector('.dislikes-count');
+
+                    if (likesCount) likesCount.textContent = data.likes_count;
+                    if (dislikesCount) dislikesCount.textContent = data.dislikes_count;
+
+                    // Визуальная обратная связь
+                    if (button.classList.contains('like-btn')) {
+                        button.classList.toggle('active', data.likes_count > parseInt(likesCount.textContent));
+                        postCard.querySelector('.dislike-btn')?.classList.remove('active');
+                    } else {
+                        button.classList.toggle('active', data.dislikes_count > parseInt(dislikesCount.textContent));
+                        postCard.querySelector('.like-btn')?.classList.remove('active');
+                    }
+                } else {
+                    console.error(data.message);
+                    if (data.message === 'Требуется авторизация') {
+                        window.location.href = '/login/';
+                    }
+                }
+            })
+            .catch(error => console.error('Error:', error));
+        }
+
+        // Обработчики для кнопок лайков и дизлайков
+        document.querySelectorAll('.like-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                sendReaction(this, this.getAttribute('data-url'));
+            });
+        });
+
+        document.querySelectorAll('.dislike-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                sendReaction(this, this.getAttribute('data-url'));
+            });
+        });
+    });
+
+    document.querySelector('#add-post').addEventListener('click', function (e) {
+        e.stopPropagation();
+        const createPostWindow = document.querySelector('#add-new-post-window');
+        createPostWindow.hidden = !createPostWindow.hidden;
+    })
+
+    </script>
+{% endblock %}

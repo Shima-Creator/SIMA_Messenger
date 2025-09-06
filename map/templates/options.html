@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+
+{% block title %}Options{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+    <div class="user-options">
+        <a href="{% url 'account-options' %}">Аккаунт</a>
+        <a href="{% url 'voice-options' %}">Звуки и оповещения</a>
+        <a href="{% url 'private-options' %}">Приватность и защита</a>
+        <a href="{% url 'chat-options' %}">Настройки чата</a>
+        <a href="{% url 'folders-options' %}">Директории</a>
+        <a href="{% url 'camera-options' %}">Камера и микрофон</a>
+        <a href="{% url 'battery-options' %}">Батарея и анимация</a>
+        <a href="{% url 'language-options' %}">Язык</a>
+        <a href="{% url 'app-info' %}">Информация о приложении</a>
+    </div>
+{% endblock %}

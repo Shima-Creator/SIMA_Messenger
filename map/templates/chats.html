@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block title %}Chats{% endblock %}
+{% block header %}{% endblock %}
+{% block content %}
+<div class="chat-app" xmlns="http://www.w3.org/1999/html">
+      <!-- Левая колонка - список чатов -->
+      <div class="chats">
+        {% for chat in chats %}
+            <div class="chat {% if chat.chat_name == room_name %}active{% endif %}">
+                <a href="{% url 'chat_room' room_name=chat.chat_name %}">
+                     <img src="{{ chat.chat_photo.url }}" alt="Photo" style="width: 40px; height: 40px; border-radius: 50%;">
+                    {{ chat.chat_name }}
+                    <small>({{ chat.members.count }})</small>
+                </a>
+            </div>
+        {% empty %}
+            <div class="chat">Нет активных чатов</div>
+        {% endfor %}
+    </div>
+
+        <div id="chat-settings-window" hidden>
+            <form action="" method="post">
+<!--                <input type="image" alt="Добавить фото чата">-->
+                {% if room_name %}
+                    <img src="{{ current_chat.chat_photo.url }}" alt="Фото чата" style="width: 140px; height: 140px; border-radius: 50%;">
+                    <h3>{{ current_chat.chat_name }}</h3>
+                    <h4>Участников: {{ current_chat.members.count }}</h4>
+                    <input type="checkbox">Включить оповещения</input>
+
+                    <ul>
+                        <div class="chat-member">
+                            {% for member in current_chat.members.all %}
+                                <li><a href="{% url 'person_profile' person=member.username %}"><img src="{{ member.profile_pic.url }}" alt="-" style="width: 50px; height: 50px; border-radius: 50%;">
+                                    {{ member.first_name }} {{ member.last_name }}</a></li>
+                            {% empty %}
+                                <li>В этом чате пока нет участников</li>
+                            {% endfor %}
+                        </div>
+                    </ul>
+                    <input type="submit" value="Сохранить"></input>
+                {% endif %}
+            </form>
+        </div>
+
+        <div id="add-members-modal" class="modal" hidden>
+            <div class="modal-content">
+                <span class="close-modal">&times;</span>
+                <h3>Выберите друзей для добавления</h3>
+                {% for friend in request.user.friends.all %}
+                <div class="friend-item">
+                    <label>
+                        <input type="checkbox" name="selected_friends" value="{{ friend.id }}">
+                        {{ friend.username }}
+                    </label>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+
+        <div id="change-chat-name" hidden>
+            <form  method="post" action="{% url 'change-chat-name' room_name=room_name %}">
+                {% csrf_token %}
+                <label id="label-chat-name-change" for="new-chat-name">Новое имя чата:</label>
+                <input type="text" name="new-chat-name" id="new-chat-name">
+                <input type="submit" value="Подтвердить">
+            </form>
+        </div>
+
+        <div class="chat-settings-list" hidden>
+            <ul>
+                <li><button class="settings-chat-btn">Настройки</button></li>
+                <li><button class="add-member-chat-btn">Добавить участника</button></li>
+                <li><button class="chat-change-name-btn">Изменить имя чата</button></li>
+                <li>Удалить чат</li>
+            </ul>
+        </div>
+
+      <!-- Правая колонка - окно чата -->
+
+      <div class="chat-container">
+          {% if room_name != '0' %}
+          <div class="chat-settings">
+                <button class="chat-settings-btn">...</button>
+          </div>
+          {% endif %}
+
+        <!-- История сообщений -->
+        <div id="chat-log" class="chat-messages">
+          {% for message in messages %}
+            <div class="message {% if message.sender == request.user %}sent{% else %}received{% endif %}">
+              <strong>{{ message.sender.username }}:</strong>
+              <span>{{ message.text }}</span>
+              <small class="text-muted">{{ message.timestamp|time }}</small>
+            </div>
+          {% empty %}
+            <div class="no-messages">Начните диалог</div>
+          {% endfor %}
+        </div>
+
+        <!-- Форма отправки -->
+        <div class="chat-input">
+          <input
+            id="chat-message-input"
+            type="text"
+            class="form-control"
+            placeholder="Введите сообщение..."
+            autofocus
+          >
+          <button id="chat-message-submit" class="btn btn-primary">
+            <i class="fas fa-paper-plane"></i> Отправить
+          </button>
+        </div>
+      </div>
+    </div>
+      <!-- WebSocket-логика -->
+      <script>
+    const roomName = '{{ room_name }}';
+    const username = '{{ request.user.username }}';
+    let chatSocket;
+    let reconnectTimeout;
+    let reconnectAttempts = 0; // Добавляем инициализацию счетчика
+    const MAX_RECONNECT_ATTEMPTS = 5; // Максимальное количество попыток
+    const BASE_RECONNECT_DELAY = 1000; // Базовая задержка 1 секунда
+
+    function connectWebSocket() {
+        const wsUrl = `ws://${window.location.host}/ws/chat/${roomName}/`;
+        console.log(`Попытка подключения к ${wsUrl}`);
+        chatSocket = new WebSocket(wsUrl);
+
+        chatSocket.onopen = (e) => {
+            console.log('WebSocket подключен');
+            reconnectAttempts = 0; // Сбрасываем счетчик при успешном подключении
+            clearTimeout(reconnectTimeout);
+
+            // Отправляем информацию о пользователе
+            const authData = {
+                type: 'auth',
+                username: username
+            };
+            chatSocket.send(JSON.stringify(authData));
+        };
+
+        chatSocket.onerror = (error) => {
+            console.error('WebSocket ошибка:', error);
+        };
+
+        chatSocket.onclose = (e) => {
+            console.log(`WebSocket закрыт. Код: ${e.code}, Причина: ${e.reason}`);
+
+            // Обработка специальных кодов закрытия
+            if (e.code === 4001) {
+                alert('Требуется авторизация');
+                window.location.href = '/login/';
+                return;
+            }
+
+            if (e.code === 4003) {
+                alert('Вы не участник этого чата');
+                window.location.href = '/chats/';
+                return;
+            }
+
+            // Автопереподключение с экспоненциальной задержкой
+            if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                reconnectAttempts++;
+                const delay = Math.min(BASE_RECONNECT_DELAY * Math.pow(2, reconnectAttempts), 10000);
+                console.log(`Попытка переподключения #${reconnectAttempts} через ${delay}ms`);
+                reconnectTimeout = setTimeout(connectWebSocket, delay);
+            } else {
+                console.error('Превышено максимальное количество попыток переподключения');
+            }
+        };
+
+        chatSocket.onmessage = (e) => {
+            try {
+                const data = JSON.parse(e.data);
+                if (data.error) {
+                    console.error('Ошибка сервера:', data.error);
+                    return;
+                }
+
+                const isCurrentUser = data.username === '{{ request.user.username }}';
+
+                const messageElement = document.createElement('div');
+                messageElement.classList.add('message', isCurrentUser ? 'sent' : 'received');
+                messageElement.innerHTML = `
+                   <div class="message-content">
+                        <strong>${data.username}</strong>
+                        <span>${data.message}</span>
+                        <small class="text-muted">${new Date(data.timestamp).toLocaleTimeString()}</small>
+                    </div>
+                `;
+
+                document.querySelector('#chat-log').appendChild(messageElement);
+                document.querySelector('#chat-log').scrollTop = document.querySelector('#chat-log').scrollHeight;
+            } catch (error) {
+                console.error('Ошибка обработки сообщения:', error);
+            }
+        };
+    }
+
+    // Первоначальное подключение
+    connectWebSocket();
+
+    function sendMessage() {
+        const messageInput = document.querySelector('#chat-message-input');
+        const message = messageInput.value.trim();
+
+        if (!message) {
+            return;
+        }
+
+        if (!chatSocket || chatSocket.readyState !== WebSocket.OPEN) {
+            console.error('WebSocket не готов к отправке');
+            return;
+        }
+
+        try {
+            const messageData = {
+                type: 'message',
+                message: message,
+                timestamp: new Date().toISOString()
+            };
+            chatSocket.send(JSON.stringify(messageData));
+            messageInput.value = '';
+        } catch (error) {
+            console.error('Ошибка отправки:', error);
+        }
+    }
+
+    // Обработчики событий
+    document.querySelector('#chat-message-submit').addEventListener('click', sendMessage);
+    document.querySelector('#chat-message-input').addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') sendMessage();
+    });
+
+    // Очистка при разгрузке страницы
+    window.addEventListener('beforeunload', () => {
+        if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+            chatSocket.close(1000, 'Пользователь покинул страницу');
+        }
+        clearTimeout(reconnectTimeout);
+    });
+
+    // Добавьте в ваш существующий script
+  document.querySelectorAll('.chat a').forEach(link => {
+      link.addEventListener('click', function(e) {
+          // Удаляем класс active у всех чатов
+          document.querySelectorAll('.chat').forEach(chat => {
+              chat.classList.remove('active');
+          });
+
+          // Добавляем класс active к родительскому элементу
+          this.parentElement.classList.add('active');
+      });
+  });
+
+      // Обработка кнопки настроек чата
+    document.querySelector('.chat-settings-btn').addEventListener('click', function(e) {
+        e.stopPropagation(); // Предотвращаем всплытие события
+        const settingsList = document.querySelector('.chat-settings-list');
+        settingsList.hidden = !settingsList.hidden;
+    });
+
+    // Закрывать список при клике вне его
+    document.addEventListener('click', function(e) {
+        const settingsList = document.querySelector('.chat-settings-list');
+        if (!settingsList.hidden && !e.target.closest('.chat-settings')) {
+            settingsList.hidden = true;
+        }
+    });
+
+    document.querySelector('.chat-change-name-btn').addEventListener('click', function (e){
+        e.stopPropagation();
+        const changeNameForm = document.querySelector('#change-chat-name');
+        changeNameForm.hidden = !changeNameForm.hidden;
+    })
+
+    document.querySelector('.settings-chat-btn').addEventListener('click', function (e){
+        e.stopPropagation();
+        const chatSettings = document.querySelector('#chat-settings-window');
+        chatSettings.hidden = !chatSettings.hidden;
+    })
+
+    // document.addEventListener('click', function(e) {
+    //     const changeNameForm = document.querySelector('#change-chat-name');
+    //     if (!changeNameForm.hidden && !e.target.closest('.chat-settings')) {
+    //         changeNameForm.hidden = true;
+    //     }
+    // });
+
+  </script>
+
+{% endblock %}
