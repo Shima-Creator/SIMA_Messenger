@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+{% load static %}
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.4/css/lightbox.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.4/js/lightbox.min.js"></script>
+    <title>{% block title %}{% endblock %}</title>
+    {% block header %}{% endblock %}
+</head>
+<body>
+<!--    <h1>Chupapi</h1>-->
+    <div class="head-buttons">
+        <div class="head-buttons-without-login">
+            <a class="head-button" title="Главная страница" href="{% url 'index' %}" style="font-family: 'Malgun Gothic';">SIMA</a>
+            {% if user.is_authenticated %}
+                <a class="head-button" title="Профиль" href="{% url 'profile' %}"><i class="fa-solid fa-id-card"></i></a>
+                <a class="head-button" title="Друзья" href="{% url 'friends' %}"><i class="fa-solid fa-user-group"></i></a>
+                <a class="head-button" title="Чаты" href="{% url 'chats' %}"><i class="fa-regular fa-comments"></i></a>
+            {% endif %}
+            <a class="head-button" title="Настройки" href="{% url 'options' %}" ><i class="fa-solid fa-sliders"></i></a>
+        </div>
+        <div class="head-button-login">
+            {% if user.is_authenticated %}
+                <a href="{% url 'logout' %}" title="Войти"><i class="fa-solid fa-arrow-right-to-bracket"></i></a>
+            {% elif not user.is_authenticated %}
+                <a href="{% url 'login' %}" title="Выйти"><i class="fa-solid fa-user"></i></a>
+            {% endif %}
+        </div>
+    </div>
+    {% block content %}{% endblock %}
+    <footer>
+<!--        <div class="footer-content"><h2>This app is mine.</h2></div>-->
+    </footer>
+</body>
+<script>
+
+</script>
+</html>
