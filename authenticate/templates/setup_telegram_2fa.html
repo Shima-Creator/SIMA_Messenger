@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<h2>Настройка двухфакторной аутентификации через Telegram</h2>
+
+{% if code %}
+<div class="alert alert-info">
+    <h4>Шаг 1: Привяжите Telegram</h4>
+    <p>Отправьте следующую команду нашему боту {{ bot_username }}:</p>
+    <div class="well">
+        <code>/start {{ code }}</code>
+    </div>
+    <p>Или нажмите эту кнопку:</p>
+    <a href="https://t.me/{{ bot_username }}?start={{ code }}"
+       class="btn btn-primary">
+        Открыть Telegram
+    </a>
+</div>
+
+<div class="alert alert-warning">
+    <h4>Шаг 2: Подтверждение</h4>
+    <p>После отправки команды бот должен подтвердить привязку.</p>
+    <p>Затем вы можете <a href="{% url 'profile' %}">проверить статус</a>.</p>
+</div>
+{% else %}
+<form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-primary">
+        Включить двухфакторную аутентификацию
+    </button>
+</form>
+{% endif %}
+
+{% endblock %}
